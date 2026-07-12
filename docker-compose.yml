@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: wardrobe, POSTGRES_PASSWORD: wardrobe, POSTGRES_DB: wardrobe}
+    ports: ["5432:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+  api:
+    build: ./apps/api
+    environment: {DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe, ENVIRONMENT: development}
+    depends_on: [postgres]
+    ports: ["8000:8000"]
+  web:
+    build: ./apps/web
+    depends_on: [api]
+    ports: ["5173:80"]
+volumes: {postgres_data: {}}
