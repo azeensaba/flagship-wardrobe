@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e 'apps/api[dev]'
+      - run: ruff check apps/api && ruff format --check apps/api
+      - run: mypy apps/api/app
+      - run: pytest apps/api/tests
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: apps/web}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: apps/web/package.json}
+      - run: npm install
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
