@@ -1,0 +1,1 @@
+export function ClosetPage(){return <section><header className="page-head"><div><p className="eyebrow">MY CLOSET</p><h1>Everything you own, in one place.</h1></div><a className="button" href="/add">Add item</a></header><div id="closet-grid"/></section>}

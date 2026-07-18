@@ -1,1 +1,1 @@
-export function App(){return <main><h1>Flagship Wardrobe</h1><p>Your wardrobe, measured.</p></main>}
+import {NavLink,Route,Routes} from "react-router-dom";import {ClosetPage} from "./pages/ClosetPage";export function App(){return <><nav><strong>Flagship</strong><NavLink to="/">Closet</NavLink><NavLink to="/insights">Insights</NavLink><NavLink to="/reinvent">Donate or Reinvent</NavLink></nav><main><Routes><Route path="/" element={<ClosetPage/>}/></Routes></main></>}
