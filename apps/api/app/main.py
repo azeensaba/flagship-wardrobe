@@ -3,8 +3,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_db
 from app.auth.router import router as auth_router
+from app.wardrobe.router import router as wardrobe_router
 app=FastAPI(title="Flagship Wardrobe API",version="0.1.0")
 app.include_router(auth_router,prefix="/api")
+app.include_router(wardrobe_router,prefix="/api")
 @app.get("/health",tags=["system"])
 async def health()->dict[str,str]:return {"status":"ok"}
 @app.get("/ready",tags=["system"])
