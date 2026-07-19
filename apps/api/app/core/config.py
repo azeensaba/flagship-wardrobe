@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     auth_mode:str="development"
     cors_origins:list[str]=Field(default_factory=lambda:["http://localhost:5173"])
     s3_endpoint_url:str|None="http://localhost:9000"
+    s3_public_endpoint_url:str|None="http://localhost:9000"
     s3_bucket:str="wardrobe"
     s3_region:str="us-east-1"
     aws_access_key_id:str|None="minioadmin"
