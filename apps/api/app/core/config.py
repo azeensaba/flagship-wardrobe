@@ -10,12 +10,12 @@ class Settings(BaseSettings):
     oidc_jwks_url:str="https://example.invalid/.well-known/jwks.json"
     auth_mode:str="development"
     cors_origins:list[str]=Field(default_factory=lambda:["http://localhost:5173"])
-    s3_endpoint_url:str|None="http://localhost:9000"
-    s3_public_endpoint_url:str|None="http://localhost:9000"
+    s3_endpoint_url:str|None=None
+    s3_public_endpoint_url:str|None=None
     s3_bucket:str="wardrobe"
     s3_region:str="us-east-1"
-    aws_access_key_id:str|None="minioadmin"
-    aws_secret_access_key:str|None="minioadmin"
+    aws_access_key_id:str|None=None
+    aws_secret_access_key:str|None=None
     redis_url:str="redis://localhost:6379/0"
     ai_api_url:str="https://api.openai.com/v1/chat/completions"
     ai_api_key:str|None=None
