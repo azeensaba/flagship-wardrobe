@@ -1,0 +1,3 @@
+import {api} from "./client";
+type Ticket={media_id:string;url:string;fields:Record<string,string>};
+export async function uploadGarmentImage(itemId:string,file:File){const ticket=await api<Ticket>("/media/uploads",{method:"POST",body:JSON.stringify({item_id:itemId,content_type:file.type,size_bytes:file.size})});const body=new FormData();Object.entries(ticket.fields).forEach(([k,v])=>body.append(k,v));body.append("file",file);const response=await fetch(ticket.url,{method:"POST",body});if(!response.ok)throw new Error("image upload failed");await api(`/media/${ticket.media_id}/complete`,{method:"POST"});return ticket.media_id;}
