@@ -1,3 +1,4 @@
+from decimal import Decimal
 from uuid import UUID
 from fastapi import APIRouter,Depends,Response,status
 from sqlalchemy import func,select
@@ -13,7 +14,7 @@ from .service import ClothingService
 router=APIRouter(prefix="/items",tags=["wardrobe"])
 def service(db:AsyncSession=Depends(get_db))->ClothingService:return ClothingService(ClothingRepository(db))
 async def view(item,user,db):
- media=await db.scalar(select(MediaAsset).where(MediaAsset.item_id==item.id,MediaAsset.user_id==user.id,MediaAsset.status=="uploaded").order_by(MediaAsset.created_at).limit(1));count,last= (await db.execute(select(func.count(WearEvent.id),func.max(WearEvent.worn_at)).where(WearEvent.item_id==item.id,WearEvent.user_id==user.id))).one();return ItemView.model_validate(item).model_copy(update={"image_url":storage().presign_get(media.thumbnail_key or media.object_key) if media else None,"wear_count":count,"last_worn_at":last})
+ media=await db.scalar(select(MediaAsset).where(MediaAsset.item_id==item.id,MediaAsset.user_id==user.id,MediaAsset.status=="uploaded").order_by(MediaAsset.created_at).limit(1));count,last=(await db.execute(select(func.count(WearEvent.id),func.max(WearEvent.worn_at)).where(WearEvent.item_id==item.id,WearEvent.user_id==user.id))).one();cpw=(item.purchase_price/Decimal(count)).quantize(Decimal("0.01")) if item.purchase_price is not None and count else None;return ItemView.model_validate(item).model_copy(update={"image_url":storage().presign_get(media.thumbnail_key or media.object_key) if media else None,"wear_count":count,"last_worn_at":last,"cost_per_wear":cpw})
 @router.post("",response_model=ItemOut,status_code=201)
 async def create_item(data:ItemCreate,user:CurrentUser,svc:ClothingService=Depends(service)):return await svc.create(user,data)
 @router.get("",response_model=list[ItemView])
