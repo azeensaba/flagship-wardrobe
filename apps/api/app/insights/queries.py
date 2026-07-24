@@ -14,3 +14,6 @@ async def dormant(self,user_id:UUID,days:int=90)->list[dict[str,object]]:
 
 async def categories(self,user_id:UUID,days:int)->list[dict[str,object]]:
  since=datetime.now(UTC)-timedelta(days=days);rows=(await self.db.execute(text("""SELECT c.category,count(DISTINCT c.id) AS items,count(w.id) AS wears,count(DISTINCT CASE WHEN w.worn_at>=:since THEN c.id END) AS used_items FROM clothing_items c LEFT JOIN wear_events w ON w.item_id=c.id AND w.worn_at>=:since WHERE c.user_id=:uid AND c.is_archived=false GROUP BY c.category ORDER BY c.category"""),{"uid":user_id,"since":since})).mappings().all();return [{**dict(r),"utilization":round(int(r["used_items"])/int(r["items"])*100,1) if r["items"] else 0} for r in rows]
+
+async def average_interval_days(self,user_id:UUID)->float|None:
+ value=await self.db.scalar(text("""WITH ordered AS (SELECT worn_at,lag(worn_at) OVER (PARTITION BY item_id ORDER BY worn_at) prev FROM wear_events WHERE user_id=:uid), diffs AS (SELECT extract(epoch FROM (worn_at-prev))/86400.0 days FROM ordered WHERE prev IS NOT NULL) SELECT avg(days) FROM diffs"""),{"uid":user_id});return round(float(value),1) if value is not None else None
