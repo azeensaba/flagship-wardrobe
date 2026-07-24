@@ -11,3 +11,6 @@ class InsightsQueries:
 
 async def dormant(self,user_id:UUID,days:int=90)->list[dict[str,object]]:
  since=datetime.now(UTC)-timedelta(days=days);rows=(await self.db.execute(text("""SELECT c.id,c.name,c.category,max(w.worn_at) AS last_worn_at FROM clothing_items c LEFT JOIN wear_events w ON w.item_id=c.id WHERE c.user_id=:uid AND c.is_archived=false GROUP BY c.id HAVING max(w.worn_at) IS NULL OR max(w.worn_at)<:since ORDER BY max(w.worn_at) NULLS FIRST"""),{"uid":user_id,"since":since})).mappings().all();return [dict(r) for r in rows]
+
+async def categories(self,user_id:UUID,days:int)->list[dict[str,object]]:
+ since=datetime.now(UTC)-timedelta(days=days);rows=(await self.db.execute(text("""SELECT c.category,count(DISTINCT c.id) AS items,count(w.id) AS wears,count(DISTINCT CASE WHEN w.worn_at>=:since THEN c.id END) AS used_items FROM clothing_items c LEFT JOIN wear_events w ON w.item_id=c.id AND w.worn_at>=:since WHERE c.user_id=:uid AND c.is_archived=false GROUP BY c.category ORDER BY c.category"""),{"uid":user_id,"since":since})).mappings().all();return [{**dict(r),"utilization":round(int(r["used_items"])/int(r["items"])*100,1) if r["items"] else 0} for r in rows]
