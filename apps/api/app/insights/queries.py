@@ -17,3 +17,6 @@ async def categories(self,user_id:UUID,days:int)->list[dict[str,object]]:
 
 async def average_interval_days(self,user_id:UUID)->float|None:
  value=await self.db.scalar(text("""WITH ordered AS (SELECT worn_at,lag(worn_at) OVER (PARTITION BY item_id ORDER BY worn_at) prev FROM wear_events WHERE user_id=:uid), diffs AS (SELECT extract(epoch FROM (worn_at-prev))/86400.0 days FROM ordered WHERE prev IS NOT NULL) SELECT avg(days) FROM diffs"""),{"uid":user_id});return round(float(value),1) if value is not None else None
+
+async def cost_per_wear(self,user_id:UUID)->list[dict[str,object]]:
+ rows=(await self.db.execute(text("""SELECT c.id,c.name,c.purchase_price,count(w.id) AS wear_count,CASE WHEN count(w.id)>0 AND c.purchase_price IS NOT NULL THEN round(c.purchase_price/count(w.id),2) END AS cost_per_wear FROM clothing_items c LEFT JOIN wear_events w ON w.item_id=c.id WHERE c.user_id=:uid AND c.is_archived=false GROUP BY c.id HAVING c.purchase_price IS NOT NULL ORDER BY cost_per_wear DESC NULLS FIRST"""),{"uid":user_id})).mappings().all();return [dict(r) for r in rows]
