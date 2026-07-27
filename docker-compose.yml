@@ -5,6 +5,9 @@ services:
     ports: ["5432:5432"]
     healthcheck: {test: ["CMD-SHELL", "pg_isready -U wardrobe"], interval: 3s, timeout: 3s, retries: 20}
     volumes: ["postgres_data:/var/lib/postgresql/data"]
+  redis:
+    image: redis:8-alpine
+    ports: ["6379:6379"]
   minio:
     image: minio/minio:RELEASE.2025-07-23T15-54-02Z
     command: server /data --console-address :9001
@@ -17,16 +20,13 @@ services:
     entrypoint: ["/bin/sh","-c","until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done; mc mb --ignore-existing local/wardrobe"]
   api:
     build: ./apps/api
-    environment:
-      DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe
-      ENVIRONMENT: development
-      AUTH_MODE: development
-      S3_ENDPOINT_URL: http://minio:9000
-      S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
-      AWS_ACCESS_KEY_ID: minioadmin
-      AWS_SECRET_ACCESS_KEY: minioadmin
-    depends_on: [postgres, minio-init]
+    environment: {DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe, ENVIRONMENT: development, AUTH_MODE: development, S3_ENDPOINT_URL: http://minio:9000, S3_PUBLIC_ENDPOINT_URL: http://localhost:9000, AWS_ACCESS_KEY_ID: minioadmin, AWS_SECRET_ACCESS_KEY: minioadmin, REDIS_URL: redis://redis:6379/0}
+    depends_on: [postgres, redis, minio-init]
     ports: ["8000:8000"]
+  worker:
+    build: {context: ., dockerfile: worker/Dockerfile}
+    environment: {DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe, ENVIRONMENT: development, S3_ENDPOINT_URL: http://minio:9000, S3_PUBLIC_ENDPOINT_URL: http://localhost:9000, AWS_ACCESS_KEY_ID: minioadmin, AWS_SECRET_ACCESS_KEY: minioadmin, REDIS_URL: redis://redis:6379/0}
+    depends_on: [postgres, redis, minio-init]
   web:
     build: ./apps/web
     depends_on: [api]
