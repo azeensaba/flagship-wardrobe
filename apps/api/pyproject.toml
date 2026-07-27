@@ -2,7 +2,7 @@
 name="wardrobe-api"
 version="0.1.0"
 requires-python=">=3.12"
-dependencies=["fastapi>=0.116","uvicorn[standard]>=0.35","pydantic-settings>=2.10","sqlalchemy[asyncio]>=2.0.40","psycopg[binary,pool]>=3.2","alembic>=1.16","pyjwt[crypto]>=2.10","httpx>=0.28","boto3>=1.39","celery[redis]>=5.5","redis>=6.0","structlog>=25.0","opentelemetry-api>=1.36","opentelemetry-sdk>=1.36","opentelemetry-instrumentation-fastapi>=0.57b0","python-multipart>=0.0.20"]
+dependencies=["fastapi>=0.116","uvicorn[standard]>=0.35","pydantic-settings>=2.10","sqlalchemy[asyncio]>=2.0.40","psycopg[binary,pool]>=3.2","alembic>=1.16","pyjwt[crypto]>=2.10","httpx>=0.28","boto3>=1.39","celery[redis]>=5.5","redis>=6.0","structlog>=25.0","opentelemetry-api>=1.36","opentelemetry-sdk>=1.36","opentelemetry-instrumentation-fastapi>=0.57b0","python-multipart>=0.0.20","Pillow>=11.3"]
 [project.optional-dependencies]
 dev=["pytest>=8.4","pytest-asyncio>=1.0","pytest-cov>=6.2","ruff>=0.12","mypy>=1.17","testcontainers[postgres]>=4.10"]
 [tool.pytest.ini_options]

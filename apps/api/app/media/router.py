@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.deps import CurrentUser
 from app.core.config import get_settings
 from app.core.deps import get_db
+from app.core.queue import queue
 from app.wardrobe.repository import ClothingRepository
 from .models import MediaAsset
 from .schemas import UploadRequest,UploadTicket
@@ -26,4 +27,4 @@ async def create_upload(data:UploadRequest,user:CurrentUser,db:AsyncSession=Depe
 async def complete_upload(media_id:UUID,user:CurrentUser,db:AsyncSession=Depends(get_db))->None:
     asset=await db.scalar(select(MediaAsset).where(MediaAsset.id==media_id,MediaAsset.user_id==user.id))
     if not asset:raise HTTPException(404,"media not found")
-    asset.status="uploaded";await db.commit()
+    asset.status="uploaded";await db.commit();queue.send_task("wardrobe.thumbnail",args=[str(asset.id)],task_id=f"thumbnail-{asset.id}")

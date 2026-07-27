@@ -1,7 +1,10 @@
 import asyncio
 from datetime import UTC,datetime
+from io import BytesIO
 from uuid import UUID
+from PIL import Image
 from app.core.db import SessionLocal
+from app.media.models import MediaAsset
 from app.media.storage import storage
 from app.recommendations.ai import PROMPT_VERSION,VisionClient
 from app.recommendations.models import BackgroundJob,Recommendation
@@ -31,3 +34,15 @@ def recommend(self,job_id:str)->None:
         if self.request.retries>=self.max_retries:
             asyncio.run(_mark_final_failure(UUID(job_id),exc));raise
         raise self.retry(exc=exc,countdown=min(60,2 ** (self.request.retries+1)))
+@celery_app.task(bind=True,name="wardrobe.thumbnail",autoretry_for=(Exception,),retry_backoff=True,retry_kwargs={"max_retries":3})
+def thumbnail(self,media_id:str)->None:asyncio.run(_thumbnail(UUID(media_id)))
+async def _thumbnail(media_id:UUID)->None:
+    async with SessionLocal() as db:
+        asset=await db.get(MediaAsset,media_id)
+        if not asset or asset.thumbnail_key:return
+        original=storage().download(asset.object_key)
+        with Image.open(BytesIO(original)) as image:
+            image.verify()
+        with Image.open(BytesIO(original)) as image:
+            image.thumbnail((640,800));out=BytesIO();fmt="WEBP";image.convert("RGB").save(out,format=fmt,quality=82)
+        key=asset.object_key.rsplit(".",1)[0]+".thumb.webp";storage().upload(key,out.getvalue(),"image/webp");asset.thumbnail_key=key;asset.status="ready";await db.commit()
