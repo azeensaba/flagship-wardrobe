@@ -28,3 +28,17 @@ class Recommendation(UUIDMixin,TimestampMixin,Base):
     failure_information:Mapped[str|None]=mapped_column(Text,nullable=True)
     user_outcome:Mapped[str|None]=mapped_column(String(30),nullable=True)
     completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+
+class BackgroundJob(UUIDMixin,TimestampMixin,Base):
+    __tablename__="background_jobs";__table_args__=(UniqueConstraint("user_id","idempotency_key",name="uq_background_jobs_user_key"),)
+    user_id:Mapped[UUID]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True,nullable=False)
+    item_id:Mapped[UUID|None]=mapped_column(ForeignKey("clothing_items.id",ondelete="CASCADE"),index=True,nullable=True)
+    kind:Mapped[str]=mapped_column(String(40),nullable=False)
+    status:Mapped[str]=mapped_column(String(30),default="queued",index=True,nullable=False)
+    idempotency_key:Mapped[str]=mapped_column(String(120),nullable=False)
+    payload:Mapped[dict[str,object]]=mapped_column(JSONB,default=dict,nullable=False)
+    result:Mapped[dict[str,object]|None]=mapped_column(JSONB,nullable=True)
+    attempts:Mapped[int]=mapped_column(default=0,nullable=False)
+    error:Mapped[str|None]=mapped_column(Text,nullable=True)
+    started_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+    finished_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
