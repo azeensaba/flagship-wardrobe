@@ -42,3 +42,11 @@ class BackgroundJob(UUIDMixin,TimestampMixin,Base):
     error:Mapped[str|None]=mapped_column(Text,nullable=True)
     started_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
     finished_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+
+class RemodelEvent(UUIDMixin,TimestampMixin,Base):
+    __tablename__="remodel_events"
+    user_id:Mapped[UUID]=mapped_column(ForeignKey("users.id",ondelete="CASCADE"),index=True,nullable=False)
+    item_id:Mapped[UUID]=mapped_column(ForeignKey("clothing_items.id",ondelete="CASCADE"),index=True,nullable=False)
+    recommendation_id:Mapped[UUID|None]=mapped_column(ForeignKey("recommendations.id",ondelete="SET NULL"),index=True,nullable=True)
+    remodeled_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False)
+    notes:Mapped[str|None]=mapped_column(Text,nullable=True)
