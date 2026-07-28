@@ -1,0 +1,5 @@
+[
+  {"id":"black-denim-jacket","target_style":"streetwear","expect":{"difficulties":["no_sewing","beginner_diy","major_alteration"],"must_preserve_wearability":true}},
+  {"id":"linen-maxi-dress","target_style":"minimalist","expect":{"difficulties":["no_sewing","beginner_diy","major_alteration"],"must_preserve_wearability":true}},
+  {"id":"oversized-button-up","target_style":"modest","expect":{"difficulties":["no_sewing","beginner_diy","major_alteration"],"must_preserve_wearability":true}}
+]
