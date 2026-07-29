@@ -1,4 +1,6 @@
 from fastapi import FastAPI,Depends,HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import get_settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_db
@@ -12,6 +14,8 @@ from app.recommendations.preferences import router as preference_router
 from app.recommendations.jobs import router as jobs_router
 from app.recommendations.remodel import router as remodel_router
 app=FastAPI(title="Flagship Wardrobe API",version="0.1.0")
+settings=get_settings()
+app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origins,allow_credentials=True,allow_methods=["GET","POST","PATCH","PUT","DELETE","OPTIONS"],allow_headers=["Authorization","Content-Type","Idempotency-Key","X-Dev-User","X-Request-ID"])
 app.include_router(auth_router,prefix="/api")
 app.include_router(wardrobe_router,prefix="/api")
 app.include_router(media_router,prefix="/api")

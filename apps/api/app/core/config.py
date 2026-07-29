@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     ai_api_url:str="https://api.openai.com/v1/chat/completions"
     ai_api_key:str|None=None
     ai_model:str="gpt-5-mini"
+    ai_mode:str="provider"
     max_upload_bytes:int=8_000_000
 @lru_cache
 def get_settings()->Settings:return Settings()

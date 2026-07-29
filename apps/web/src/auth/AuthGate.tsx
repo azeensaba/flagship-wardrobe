@@ -1,0 +1,2 @@
+import {useEffect,useState,type ReactNode} from "react";import {isOidc,manager} from "./oidc";
+export function AuthGate({children}:{children:ReactNode}){const [ready,setReady]=useState(!isOidc);useEffect(()=>{if(!manager)return;void(async()=>{if(new URLSearchParams(location.search).has("code")){await manager.signinRedirectCallback();history.replaceState({},"",location.pathname)}const user=await manager.getUser();if(!user||user.expired){await manager.signinRedirect();return}setReady(true)})()},[]);return ready?<>{children}</>:<main><p>Signing in…</p></main>}
