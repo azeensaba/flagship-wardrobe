@@ -7,12 +7,20 @@ from app.wardrobe.router import router as wardrobe_router
 from app.media.router import router as media_router
 from app.wear_tracking.router import router as wear_router
 from app.insights.router import router as insights_router
+from app.recommendations.router import router as recommendation_router
+from app.recommendations.preferences import router as preference_router
+from app.recommendations.jobs import router as jobs_router
+from app.recommendations.remodel import router as remodel_router
 app=FastAPI(title="Flagship Wardrobe API",version="0.1.0")
 app.include_router(auth_router,prefix="/api")
 app.include_router(wardrobe_router,prefix="/api")
 app.include_router(media_router,prefix="/api")
 app.include_router(wear_router,prefix="/api")
 app.include_router(insights_router,prefix="/api")
+app.include_router(recommendation_router,prefix="/api")
+app.include_router(preference_router,prefix="/api")
+app.include_router(jobs_router,prefix="/api")
+app.include_router(remodel_router,prefix="/api")
 @app.get("/health",tags=["system"])
 async def health()->dict[str,str]:return {"status":"ok"}
 @app.get("/ready",tags=["system"])
