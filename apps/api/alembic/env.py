@@ -3,7 +3,7 @@ from sqlalchemy import engine_from_config,pool
 from app.core.models import Base
 from app.core.config import get_settings
 config=context.config
-config.set_main_option("sqlalchemy.url",get_settings().database_url.replace("+psycopg", ""))
+config.set_main_option("sqlalchemy.url",get_settings().database_url)
 target_metadata=Base.metadata
 def run_migrations_offline():
     context.configure(url=config.get_main_option("sqlalchemy.url"),target_metadata=target_metadata,literal_binds=True,compare_type=True); context.run_migrations()

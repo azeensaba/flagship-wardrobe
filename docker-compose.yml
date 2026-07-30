@@ -22,12 +22,19 @@ services:
   api:
     build: ./apps/api
     environment: {DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe, ENVIRONMENT: development, AUTH_MODE: development, S3_ENDPOINT_URL: http://minio:9000, S3_PUBLIC_ENDPOINT_URL: http://localhost:9000, AWS_ACCESS_KEY_ID: minioadmin, AWS_SECRET_ACCESS_KEY: minioadmin, REDIS_URL: redis://redis:6379/0}
-    depends_on: [postgres, redis, minio-init]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      minio-init: {condition: service_completed_successfully}
+    command: ["/bin/sh","-c","alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     ports: ["8000:8000"]
   worker:
     build: {context: ., dockerfile: worker/Dockerfile}
     environment: {DATABASE_URL: postgresql+psycopg://wardrobe:wardrobe@postgres:5432/wardrobe, ENVIRONMENT: development, S3_ENDPOINT_URL: http://minio:9000, S3_PUBLIC_ENDPOINT_URL: http://localhost:9000, AWS_ACCESS_KEY_ID: minioadmin, AWS_SECRET_ACCESS_KEY: minioadmin, REDIS_URL: redis://redis:6379/0, AI_MODE: mock}
-    depends_on: [postgres, redis, minio-init]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      minio-init: {condition: service_completed_successfully}
   web:
     build: ./apps/web
     depends_on: [api]
