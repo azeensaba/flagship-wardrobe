@@ -1,0 +1,22 @@
+name: Container images
+on:
+  pull_request:
+  push: {branches: [main]}
+jobs:
+  build-scan:
+    runs-on: ubuntu-latest
+    strategy: {matrix: {image: [api, web, worker]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API
+        if: matrix.image == 'api'
+        run: docker build -t wardrobe-api:${{ github.sha }} apps/api
+      - name: Build web
+        if: matrix.image == 'web'
+        run: docker build -t wardrobe-web:${{ github.sha }} apps/web
+      - name: Build worker
+        if: matrix.image == 'worker'
+        run: docker build -f worker/Dockerfile -t wardrobe-worker:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: {image-ref: "wardrobe-${{ matrix.image }}:${{ github.sha }}", format: table, exit-code: "1", severity: "CRITICAL,HIGH", ignore-unfixed: true}

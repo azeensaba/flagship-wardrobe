@@ -38,5 +38,5 @@ services:
   web:
     build: ./apps/web
     depends_on: [api]
-    ports: ["5173:80"]
+    ports: ["5173:8080"]
 volumes: {postgres_data: {}, minio_data: {}}
