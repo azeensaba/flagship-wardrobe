@@ -22,5 +22,9 @@ class Settings(BaseSettings):
     ai_model:str="gpt-5-mini"
     ai_mode:str="provider"
     max_upload_bytes:int=8_000_000
+    allowed_hosts:list[str]=Field(default_factory=lambda:["localhost","127.0.0.1","testserver"])
+    log_level:str="INFO"
+    otel_exporter_otlp_endpoint:str|None=None
+    sentry_dsn:str|None=None
 @lru_cache
 def get_settings()->Settings:return Settings()

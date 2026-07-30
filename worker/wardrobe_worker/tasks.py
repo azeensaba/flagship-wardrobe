@@ -3,19 +3,21 @@ from datetime import UTC,datetime
 from io import BytesIO
 from uuid import UUID
 from PIL import Image
+from opentelemetry import metrics
 from app.core.db import SessionLocal
 from app.media.models import MediaAsset
 from app.media.storage import storage
 from app.recommendations.ai import PROMPT_VERSION,VisionClient
 from app.recommendations.models import BackgroundJob,Recommendation
 from .celery_app import celery_app
+meter=metrics.get_meter("wardrobe.jobs");ai_latency=meter.create_histogram("ai.request.duration",unit="ms");ai_failures=meter.create_counter("ai.request.failures");job_duration=meter.create_histogram("background_job.duration",unit="ms")
 async def _run_recommendation(job_id:UUID)->None:
     async with SessionLocal() as db:
         job=await db.get(BackgroundJob,job_id)
         if not job or job.status=="completed":return
         job.status="processing";job.started_at=job.started_at or datetime.now(UTC);job.attempts+=1;job.error=None;await db.commit();recommendation=await db.get(Recommendation,UUID(str(job.payload["recommendation_id"])))
         try:
-            image=storage().download(str(job.payload["object_key"]));result,latency=VisionClient().reinvent(image,str(job.payload["content_type"]),str(job.payload["target_style"]));data=result.model_dump(mode="json");job.status="completed";job.result=data;job.finished_at=datetime.now(UTC);recommendation.status="completed";recommendation.structured_response=data;recommendation.latency_ms=latency;recommendation.prompt_version=PROMPT_VERSION;recommendation.completed_at=datetime.now(UTC);await db.commit()
+            image=storage().download(str(job.payload["object_key"]));result,latency=VisionClient().reinvent(image,str(job.payload["content_type"]),str(job.payload["target_style"]));data=result.model_dump(mode="json");job.status="completed";job.result=data;job.finished_at=datetime.now(UTC);recommendation.status="completed";recommendation.structured_response=data;recommendation.latency_ms=latency;recommendation.prompt_version=PROMPT_VERSION;recommendation.completed_at=datetime.now(UTC);ai_latency.record(latency,{"model":str(recommendation.model_id)});job_duration.record((job.finished_at-job.started_at).total_seconds()*1000,{"kind":job.kind,"status":"completed"});await db.commit()
         except Exception as exc:
             job.status="retrying";job.error=str(exc)[:2000];recommendation.status="processing";recommendation.failure_information=str(exc)[:2000];await db.commit();raise
 async def _mark_final_failure(job_id:UUID,error:Exception)->None:
@@ -25,7 +27,8 @@ async def _mark_final_failure(job_id:UUID,error:Exception)->None:
         job.status="failed";job.error=str(error)[:2000];job.finished_at=datetime.now(UTC)
         recommendation=await db.get(Recommendation,UUID(str(job.payload["recommendation_id"])))
         if recommendation:
-            recommendation.status="failed";recommendation.failure_information=str(error)[:2000]
+            recommendation.status="failed";recommendation.failure_information=str(error)[:2000];ai_failures.add(1,{"model":str(recommendation.model_id)})
+        if job.started_at:job_duration.record((job.finished_at-job.started_at).total_seconds()*1000,{"kind":job.kind,"status":"failed"})
         await db.commit()
 @celery_app.task(bind=True,name="wardrobe.recommend",max_retries=3)
 def recommend(self,job_id:str)->None:
