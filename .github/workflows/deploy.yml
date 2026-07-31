@@ -1,0 +1,131 @@
+name: Deploy production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  TF_DIR: infra/terraform
+  TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+  TF_VAR_api_domain: ${{ vars.API_DOMAIN }}
+  TF_VAR_route53_zone_id: ${{ vars.ROUTE53_ZONE_ID }}
+  TF_VAR_api_certificate_arn: ${{ vars.API_CERTIFICATE_ARN }}
+  TF_VAR_oidc_issuer: ${{ vars.OIDC_ISSUER }}
+  TF_VAR_oidc_audience: ${{ vars.OIDC_AUDIENCE }}
+  TF_VAR_oidc_jwks_url: ${{ vars.OIDC_JWKS_URL }}
+  TF_VAR_oidc_authority: ${{ vars.OIDC_AUTHORITY }}
+  TF_VAR_oidc_client_id: ${{ vars.OIDC_CLIENT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Initialize Terraform
+        run: >-
+          terraform -chdir=$TF_DIR init
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="key=wardrobe/production.tfstate"
+          -backend-config="region=${{ env.AWS_REGION }}"
+          -backend-config="use_lockfile=true"
+
+      - run: terraform -chdir=$TF_DIR validate
+
+      - name: Ensure immutable image repositories exist
+        run: >-
+          terraform -chdir=$TF_DIR apply -auto-approve
+          -target=aws_ecr_repository.api
+          -target=aws_ecr_repository.worker
+
+      - id: repos
+        run: |
+          echo "api_repo=$(terraform -chdir=$TF_DIR output -raw api_ecr_repository)" >> "$GITHUB_OUTPUT"
+          echo "worker_repo=$(terraform -chdir=$TF_DIR output -raw worker_ecr_repository)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ECR
+        run: |
+          REGISTRY="${{ steps.repos.outputs.api_repo }}"
+          REGISTRY="${REGISTRY%%/*}"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - run: docker build -t "${{ steps.repos.outputs.api_repo }}:${GITHUB_SHA}" apps/api
+      - run: docker push "${{ steps.repos.outputs.api_repo }}:${GITHUB_SHA}"
+      - run: docker build -f worker/Dockerfile -t "${{ steps.repos.outputs.worker_repo }}:${GITHUB_SHA}" .
+      - run: docker push "${{ steps.repos.outputs.worker_repo }}:${GITHUB_SHA}"
+
+      - name: Register new task definitions and migration dependencies
+        run: >-
+          terraform -chdir=$TF_DIR apply -auto-approve
+          -var="image_tag=${GITHUB_SHA}"
+          -target=aws_ecs_cluster.main
+          -target=aws_ecs_task_definition.api
+          -target=aws_ecs_task_definition.worker
+
+      - name: Run database migrations
+        run: |
+          TASK_DEF=$(terraform -chdir=$TF_DIR output -raw api_task_definition_arn)
+          CLUSTER=$(terraform -chdir=$TF_DIR output -raw ecs_cluster_name)
+          SUBNETS=$(terraform -chdir=$TF_DIR output -json private_subnet_ids)
+          SG=$(terraform -chdir=$TF_DIR output -raw app_security_group_id)
+          NETWORK=$(jq -cn --argjson subnets "$SUBNETS" --arg sg "$SG" '{awsvpcConfiguration:{subnets:$subnets,securityGroups:[$sg],assignPublicIp:"DISABLED"}}')
+          TASK=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --launch-type FARGATE \
+            --task-definition "$TASK_DEF" \
+            --network-configuration "$NETWORK" \
+            --overrides '{"containerOverrides":[{"name":"api","command":["alembic","upgrade","head"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+          CODE=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode' --output text)
+          test "$CODE" = "0"
+
+      - name: Store the AI provider key in Secrets Manager
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: |
+          SECRET=$(terraform -chdir=$TF_DIR output -raw ai_secret_arn)
+          aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$AI_API_KEY" >/dev/null
+
+      - name: Roll services forward
+        run: terraform -chdir=$TF_DIR apply -auto-approve -var="image_tag=${GITHUB_SHA}"
+
+      - id: app
+        run: |
+          echo "web_bucket=$(terraform -chdir=$TF_DIR output -raw web_bucket)" >> "$GITHUB_OUTPUT"
+          echo "distribution=$(terraform -chdir=$TF_DIR output -raw cloudfront_distribution_id)" >> "$GITHUB_OUTPUT"
+          echo "api_url=$(terraform -chdir=$TF_DIR output -raw api_url)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build the static frontend
+        run: |
+          cd apps/web
+          npm install
+          VITE_API_URL="${{ steps.app.outputs.api_url }}/api" \
+          VITE_AUTH_MODE=oidc \
+          VITE_OIDC_AUTHORITY="${{ vars.OIDC_AUTHORITY }}" \
+          VITE_OIDC_CLIENT_ID="${{ vars.OIDC_CLIENT_ID }}" \
+          npm run build
+
+      - run: aws s3 sync apps/web/dist "s3://${{ steps.app.outputs.web_bucket }}" --delete
+      - run: aws cloudfront create-invalidation --distribution-id "${{ steps.app.outputs.distribution }}" --paths '/*'
