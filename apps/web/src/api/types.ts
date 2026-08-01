@@ -1,1 +1,1 @@
-export type ClothingItem={id:string;name:string;category:string;color:string;purchase_price:string|null;purchase_date:string|null;seasonality:string;notes:string|null;created_at:string;image_url?:string|null;wear_count?:number;last_worn_at?:string|null;cost_per_wear?:string|null};
+import type {components} from "./schema";export type ClothingItem=components["schemas"]["ItemView"];

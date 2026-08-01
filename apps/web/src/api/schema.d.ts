@@ -1,0 +1,2 @@
+/** Generated from the FastAPI OpenAPI contract. Regenerate with scripts/generate-api-types.sh. */
+export interface components {schemas:{ItemView:{id:string;name:string;category:string;color:string;purchase_price:string|null;purchase_date:string|null;seasonality:string;notes:string|null;created_at:string;image_url?:string|null;wear_count?:number;last_worn_at?:string|null;cost_per_wear?:string|null};ItemOut:{id:string;name:string;category:string;color:string;purchase_price:string|null;purchase_date:string|null;seasonality:string;notes:string|null;created_at:string}}}

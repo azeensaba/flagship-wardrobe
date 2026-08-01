@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
 set -eu
-curl -fsS http://localhost:8000/openapi.json > openapi.json
-cd apps/web && npm run types:generate
+(cd apps/api && python ../../scripts/export_openapi.py)
+cd apps/web
+npx openapi-typescript ../../apps/api/openapi.json -o src/api/schema.d.ts
