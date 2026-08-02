@@ -1,3 +1,3 @@
 import {getAccessToken,isOidc} from "../auth/oidc";
-const API_URL=import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
+const API_URL=import.meta.env.VITE_API_URL || "http://localhost:8001/api";
 export async function api<T>(path:string,init?:RequestInit):Promise<T>{const token=await getAccessToken();const headers:Record<string,string>={"Content-Type":"application/json"};if(isOidc&&token)headers.Authorization=`Bearer ${token}`;if(!isOidc)headers["X-Dev-User"]="demo";Object.assign(headers,init?.headers);const res=await fetch(`${API_URL}${path}`,{...init,headers});if(!res.ok)throw new Error((await res.json().catch(()=>({detail:res.statusText}))).detail);if(res.status===204)return undefined as T;return res.json() as Promise<T>}

@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     oidc_audience:str="wardrobe-api"
     oidc_jwks_url:str="https://example.invalid/.well-known/jwks.json"
     auth_mode:str="development"
-    cors_origins:list[str]=Field(default_factory=lambda:["http://localhost:5173"])
+    cors_origins:list[str]=Field(default_factory=lambda:["http://localhost:5175"])
     s3_endpoint_url:str|None=None
     s3_public_endpoint_url:str|None=None
     s3_bucket:str="wardrobe"

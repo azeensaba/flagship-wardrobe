@@ -1,6 +1,8 @@
 name: Deploy production
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -24,13 +26,17 @@ env:
   TF_VAR_oidc_jwks_url: ${{ vars.OIDC_JWKS_URL }}
   TF_VAR_oidc_authority: ${{ vars.OIDC_AUTHORITY }}
   TF_VAR_oidc_client_id: ${{ vars.OIDC_CLIENT_ID }}
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
   deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.IMAGE_TAG }}
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -66,15 +72,15 @@ jobs:
           REGISTRY="${REGISTRY%%/*}"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
 
-      - run: docker build -t "${{ steps.repos.outputs.api_repo }}:${GITHUB_SHA}" apps/api
-      - run: docker push "${{ steps.repos.outputs.api_repo }}:${GITHUB_SHA}"
-      - run: docker build -f worker/Dockerfile -t "${{ steps.repos.outputs.worker_repo }}:${GITHUB_SHA}" .
-      - run: docker push "${{ steps.repos.outputs.worker_repo }}:${GITHUB_SHA}"
+      - run: docker build -t "${{ steps.repos.outputs.api_repo }}:${IMAGE_TAG}" apps/api
+      - run: docker push "${{ steps.repos.outputs.api_repo }}:${IMAGE_TAG}"
+      - run: docker build -f worker/Dockerfile -t "${{ steps.repos.outputs.worker_repo }}:${IMAGE_TAG}" .
+      - run: docker push "${{ steps.repos.outputs.worker_repo }}:${IMAGE_TAG}"
 
       - name: Register new task definitions and migration dependencies
         run: >-
           terraform -chdir=$TF_DIR apply -auto-approve
-          -var="image_tag=${GITHUB_SHA}"
+          -var="image_tag=${IMAGE_TAG}"
           -target=aws_ecs_cluster.main
           -target=aws_ecs_task_definition.api
           -target=aws_ecs_task_definition.worker
@@ -105,7 +111,7 @@ jobs:
           aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$AI_API_KEY" >/dev/null
 
       - name: Roll services forward
-        run: terraform -chdir=$TF_DIR apply -auto-approve -var="image_tag=${GITHUB_SHA}"
+        run: terraform -chdir=$TF_DIR apply -auto-approve -var="image_tag=${IMAGE_TAG}"
 
       - id: app
         run: |
