@@ -18,5 +18,5 @@ jobs:
       - name: Build worker
         if: matrix.image == 'worker'
         run: docker build -f worker/Dockerfile -t wardrobe-worker:${{ github.sha }} .
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with: {image-ref: "wardrobe-${{ matrix.image }}:${{ github.sha }}", format: table, exit-code: "1", severity: "CRITICAL,HIGH", ignore-unfixed: true}
