@@ -8,7 +8,7 @@ jobs:
     strategy: {matrix: {image: [api, web, worker]}}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build API
         if: matrix.image == 'api'
         run: docker build -t wardrobe-api:${{ github.sha }} apps/api
